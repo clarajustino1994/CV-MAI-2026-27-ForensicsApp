@@ -1,0 +1,32 @@
+{
+    "model_name": "vgg_complete",
+    "feature_layer": "dense (Dense 128, last hidden layer)",
+    "architecture_file": "vgg_complete_architecture.json",
+    "weights_file": "vgg_complete_weights.weights.h5",
+    "preprocessing_instructions": "Cast to float32 and divide by 255.0. Input 32x32x3, no external resizing (the model resizes internally to 64x64).",
+    "feature_dim": 128,
+    "dataset": "CIFAR-10 test split",
+    "sample_size": {
+        "per_class": 100,
+        "total": 1000
+    },
+    "class_names": [
+        "airplane",
+        "automobile",
+        "bird",
+        "cat",
+        "deer",
+        "dog",
+        "frog",
+        "horse",
+        "ship",
+        "truck"
+    ],
+    "arrays": {
+        "features": "float32 (N, 128) vgg_complete dense (Dense 128, last hidden layer) vectors",
+        "labels": "int64 (N,) true class index",
+        "test_indices": "int64 (N,) index of each image in x_test",
+        "images": "uint8 (N, 32, 32, 3) original RGB images",
+        "class_names": "str (10,) class names"
+    }
+}
