@@ -172,6 +172,95 @@ class UNetModelTests(unittest.TestCase):
         self.assertGreater(result.image.height, 2 * 30)
 
 
+@unittest.skipIf(torch is None, "PyTorch is not installed")
+class MulticlassUNetTests(unittest.TestCase):
+    """Untrained checkpoint in the multiclass notebook format (out_ch > 1)."""
+
+    NAMES = ["background", "tray", "cutlery", "form", "straw", "meatball", "beef"]
+
+    def setUp(self) -> None:
+        from forensics_app.tools.unet_segmentation import build_unet
+
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.model_path = root / "unet_multi.pt"
+        n = len(self.NAMES)
+        cfg = {"in_ch": 3, "out_ch": n, "base": 4, "H": 32, "W": 48}
+        cfg["class_names"] = self.NAMES
+        torch.manual_seed(0)
+        torch.save(
+            {
+                "state_dict": build_unet(3, n, 4).state_dict(),
+                "config": cfg,
+                "val_miou": 0.87,
+                "test_miou": 0.93,
+            },
+            self.model_path,
+        )
+        (root / "XTest").mkdir()
+        (root / "yTest").mkdir()
+        self.image_path = root / "XTest" / "tray.jpg"
+        Image.new("RGB", (60, 40), (200, 120, 40)).save(self.image_path)
+        gt = np.full((40, 60), 1, np.uint8)
+        gt[10:30, 10:30] = 6
+        Image.fromarray(gt).save(root / "yTest" / "tray.png")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_dialog_shows_multiclass_details(self) -> None:
+        tool = UNetSegmentationTool(model_path=self.model_path)
+        with mock.patch(DIALOG, return_value=False) as dialog:
+            self.assertIsNone(tool.run(None, ImageDocument()))
+        details = dialog.call_args.args[3]
+        self.assertIn("7 classes", details["Task"])
+        self.assertEqual(details["Test mIoU"], "0.930")
+        self.assertNotIn("Threshold", details)
+
+    def test_segments_with_ground_truth(self) -> None:
+        document = ImageDocument()
+        document.load(self.image_path)
+        result = UNetSegmentationTool(model_path=self.model_path).segment(
+            document, self.image_path
+        )
+        self.assertIn("mIoU (this image)", result.details)
+        self.assertIn("Food Dice (food vs. not food)", result.details)
+        self.assertIn("Predicted classes", result.details)
+        # 2x2 grid plus the legend strip below it
+        self.assertGreater(result.image.height, 2 * 40)
+
+    def test_without_ground_truth(self) -> None:
+        other = Path(self.tmp.name) / "photo.png"
+        Image.new("RGB", (30, 30)).save(other)
+        document = ImageDocument()
+        document.load(other)
+        result = UNetSegmentationTool(model_path=self.model_path).segment(
+            document, other
+        )
+        self.assertEqual(result.details["Ground truth"], "not found")
+        self.assertNotIn("mIoU (this image)", result.details)
+
+
+class MulticlassHelpersTests(unittest.TestCase):
+    def test_palette_distinct_colours(self) -> None:
+        from forensics_app.tools.unet_segmentation import class_palette
+
+        palette = class_palette(43)
+        self.assertEqual(palette.shape, (43, 3))
+        self.assertEqual(len({tuple(c) for c in palette}), 43)
+
+    def test_iou_per_class(self) -> None:
+        from forensics_app.tools.unet_segmentation import iou_per_class
+
+        pred = np.array([[0, 0, 5, 5]])
+        gt = np.array([[0, 5, 5, 6]])
+        scores = iou_per_class(pred, gt)
+        self.assertEqual(set(scores), {0, 5, 6})
+        self.assertAlmostEqual(scores[0], 0.5)
+        self.assertAlmostEqual(scores[5], 1 / 3)
+        self.assertEqual(scores[6], 0.0)
+
+
 @unittest.skipUnless(
     MODEL_PATH.exists() and SAMPLES_DIR.exists(), "trained U-Net not saved"
 )
@@ -181,7 +270,10 @@ class TrainedUNetTests(unittest.TestCase):
         document = ImageDocument()
         document.load(image_path)
         result = UNetSegmentationTool().segment(document, image_path)
-        self.assertGreater(float(result.details["Dice"]), 0.7)
+        food_dice = result.details.get("Dice") or result.details.get(
+            "Food Dice (food vs. not food)"
+        )
+        self.assertGreater(float(food_dice), 0.7)
 
 
 if __name__ == "__main__":
