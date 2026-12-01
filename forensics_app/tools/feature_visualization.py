@@ -1,10 +1,4 @@
-"""Set 8: project the test-set features of a Set 8 model with t-SNE and UMAP.
-
-The user picks the model (shallow CNN, deeper VGG, complete VGG or InceptionV3
-transfer learning), sees the passport of its saved features, and then the
-features are projected to 2D. The features come from the ``.npz`` files written
-by the feature extraction cells of the Set 8 notebook.
-"""
+"""Set 8: project the test-set features of a Set 8 model with t-SNE and UMAP."""
 
 from __future__ import annotations
 

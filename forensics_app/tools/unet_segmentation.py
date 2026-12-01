@@ -1,25 +1,3 @@
-"""Set 11.1: load the U-Net trained in the Set 10 notebook and visualise its
-segmentation of a tray image.
-
-The notebook ``Set10/unet_tray_food_segmentation.ipynb`` (section 9) saves a
-checkpoint with the weights and the settings needed to use them. This tool
-rebuilds the same U-Net, loads that checkpoint, segments a chosen image and
-shows the original image, the segmentation mask and the mask laid over the
-image.
-
-Two kinds of checkpoint are understood, told apart by ``config["out_ch"]``:
-
-* **binary** (``out_ch == 1``, ``unet_tray_food.pt``): sigmoid + threshold,
-  food vs. not food.
-* **multiclass** (``out_ch > 1``, ``unet_tray_multiclass.pt``): softmax +
-  argmax over the 43 Tray classes; each class gets its own colour and a
-  legend lists the predicted classes.
-
-When the image comes from the Tray dataset its ground truth mask is found
-automatically and Dice / IoU (binary) or mIoU, pixel accuracy and the
-food-vs-not-food Dice (multiclass) are reported.
-"""
-
 from __future__ import annotations
 
 import time
